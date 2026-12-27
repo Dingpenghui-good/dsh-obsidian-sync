@@ -2,7 +2,11 @@
 
 > DSH Cordis 插件：活大脑 —— 每轮对话前检索并注入知识库记忆 + 每轮结束实时沉淀 + 按需搜索 + 幂等归档 DSH 会话
 
-当前版本：**4.0.2**（需要 DSH `>= 0.2.0-rc.1 < 0.3.0-0`）
+当前版本：**5.0.0**（需要 DSH `^0.4.0-rc.1`，已在 0.4.0-rc.1 上实测）
+
+> **兼容性说明（v5.0.0）**：本版本只支持 DSH `^0.4.0-rc.1`（0.4.x 线，上界 `<0.5.0-0`）。
+> DSH 0.2.x / 0.3.x 请继续使用 4.1.0。客户端已适配 DSH 0.4 的 lazy-CJS 模块格式
+> （`{ id, factory, meta }` + `meta.stylesheets`）与 React 19。
 
 ## 设计理念
 
@@ -28,7 +32,7 @@
 - 注入用 `steer`（跟随已排队的输入，**不会额外唤醒**模型）；同一轮只注入一次，用户连发会合并
 - 全程有上限与超时（`brainRetrievalMaxChars` / `brainRetrievalTimeoutMs`），任何失败都降级为「不注入」，不阻塞对话
 - 实时沉淀幂等（同轮只写一次）、去噪（寒暄/纯确认跳过）、按小节大小滚动（`brainLogCapBytes`）
-- 详见 [RELEASE_NOTES_v4.0.1.md](RELEASE_NOTES_v4.0.1.md) 与 [RELEASE_NOTES_v4.0.0.md](RELEASE_NOTES_v4.0.0.md)
+- 详见 [RELEASE_NOTES_v5.0.0.md](RELEASE_NOTES_v5.0.0.md)、[RELEASE_NOTES_v4.0.1.md](RELEASE_NOTES_v4.0.1.md) 与 [RELEASE_NOTES_v4.0.0.md](RELEASE_NOTES_v4.0.0.md)
 
 ## 提供的 Tool
 
@@ -158,6 +162,11 @@ dsh plugin --profile desktop add .
     brainPinnedBudget: 2
     brainAutoCommit: false
     brainLogCapBytes: 200000
+    autoArchive: true             # 会话结束（静默/释放）后自动归档（v4.1.0，默认开）
+    autoArchiveIdleMs: 900000     # 静默多久视为会话结束（60000..3600000）
+    autoArchiveMinUserMessages: 1 # 至少多少条用户消息才归档
+    autoArchiveProvider: ''       # 归档摘要 provider（留空跟随当前路由）
+    autoArchiveModel: ''          # 归档摘要 model（留空跟随当前路由）
 ```
 
 所有字段均有默认值，可不配置直接挂载。`vaultPath` 必须指向一个存在的
@@ -172,23 +181,29 @@ pnpm build        # tsdown 构建 → lib/（lib/ 随包发布，必须提交）
 pnpm typecheck    # tsc --noEmit
 ```
 
-`lib/` 的出处与「如何验证 lib 与 src 一致」见 [BUILD-PROVENANCE.md](BUILD-PROVENANCE.md)。
-本机离线环境怎么准备 node_modules（含已知坑）也记在那份文档里。
+`lib/` 的出处与「如何验证 lib 与 src 一致」见 [docs/BUILD-PROVENANCE.md](docs/BUILD-PROVENANCE.md)。
+DSH 0.4 的 SDK（`@deepseek-ai/dsh-*@0.4.0-rc.1`、`cordis@4.3.0`、`schemastery@3.21.0`）
+已在本仓库的 `devDependencies` 中固定，由 `pnpm install` 安装；lockfile 随仓库提交。
 
-> 依赖请用 **pnpm** 安装：`@deepseek-ai/dsh-*` 的预发布版本在 npm 注册表中
-> 处于「已发布但不可被 npm 解析」状态，`npm install` 会以 `ETARGET` 失败。
+> 依赖请用 **pnpm** 安装：`npm view` 的缩写 packument 可能对 0.4.0-rc.1 返回 404/ETARGET，
+> 但完整 registry 元数据与 tarball 存在，pnpm 可以正常解析和下载；不要据此断定 SDK 未发布。
+> DSH 0.4 要求 Node.js >= 24.22.3；PATH 中的 Node 较旧时，测试可改用 DSH 自带的
+> Electron-as-node（`ELECTRON_RUN_AS_NODE=1` + `$env:DSH_NODE_EXECUTABLE`）。
 
 ### 测试
 
 ```bash
-node test/brain-retrieval.test.mjs   # 纯函数回归（16 项）
-node test/brain-runtime.test.mjs     # 运行级冒烟（注入/去重/沉淀/幂等）
-node engines-check.mjs               # engines.dsh 兼容区间回归
+pnpm test                # brain-retrieval(16) + index-entry(11) + brain-runtime + auto-archive + engines-check
+pnpm test:contract       # 客户端 bundle 契约（meta/stylesheets、/client 外部依赖、slot 注册、表单写入）
+pnpm test:smoke          # Host apply / 工具注册 / 0.4 事件监听
+pnpm test:client         # 客户端 lazy-CJS 格式与元数据冒烟
 ```
 
 `brain-runtime.test.mjs` 用真实的 `@deepseek-ai/dsh-session` 与 `@deepseek-ai/dsh-llm`
-构造会话，驱动真实的 `src/brain.ts`，只把 LLM 换成固定输出的假实现 ——
-不需要拉起 DSH 就能验证全链路。
+（0.4.0：`Session.fromData` + `PersistedSessionDataService`）构造会话，驱动真实的
+`src/brain.ts`，只把 LLM 换成固定输出的假实现 —— 不需要拉起 DSH 就能验证全链路。
+`test/auto-archive.test.mjs` 用构建后的 `lib/index.js` 在临时 vault 上验证
+`session/disposed` 自动归档、索引页按日期挂载/去重、工具归档幂等与检索闭环。
 
 ### 目录约定
 

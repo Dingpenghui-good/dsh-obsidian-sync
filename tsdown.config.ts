@@ -1,10 +1,12 @@
 import { readFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
-import { basename, dirname, resolve as resolvePath, sep } from 'node:path'
+import { dirname, relative, resolve as resolvePath, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'tsdown'
 import { transform } from 'lightningcss'
 
 const PLUGIN_ID = '@dingpenghui/dsh-obsidian-sync'
+const PACKAGE_ROOT = dirname(fileURLToPath(import.meta.url))
 
 const CSS_VIRTUAL_PREFIX = '\0dsh-css:'
 const CSS_VIRTUAL_SUFFIX = '.mjs'
@@ -16,13 +18,22 @@ const CLIENT_EXTERNALS = [
   'react-dom/client',
   '@deepseek-ai/cordis',
   '@deepseek-ai/dsh-client-ui-slots',
+  '@deepseek-ai/dsh-client-ui-slots/client',
   '@deepseek-ai/dsh-client-locale',
+  '@deepseek-ai/dsh-client-locale/client',
   '@deepseek-ai/dsh-client-ui-primitives',
+  '@deepseek-ai/dsh-client-ui-primitives/client',
   '@deepseek-ai/dsh-client-ui-renderer',
+  '@deepseek-ai/dsh-client-ui-renderer/client',
   '@deepseek-ai/dsh-client-ui-settings',
+  '@deepseek-ai/dsh-client-ui-settings/client',
   '@deepseek-ai/dsh-client-store',
   '@deepseek-ai/dsh-client-ui-plugin-manager',
+  '@deepseek-ai/dsh-client-ui-plugin-manager/client',
 ] as const
+
+/** Compiled CSS Modules collected during the client build; emitted through meta.stylesheets. */
+const clientStyles = new Map<string, string>()
 
 const INLINE_SAFE = /^@deepseek-ai\/dsh-(host-apiproxy|session|llm|tools|brand)(\/|$)/
 const VENDORED_LIBRARY = /^@deepseek-ai\/(cosmokit|schemastery)(\/|$)/
@@ -81,6 +92,9 @@ export default defineConfig([
       },
       {
         name: 'dsh-css-modules-inline',
+        buildStart() {
+          clientStyles.clear()
+        },
         resolveId(source: string, importer: string | undefined) {
           if (!source.endsWith('.module.css')) return null
           const abs = importer !== undefined ? sourceAssetPath(source, importer) : source
@@ -98,19 +112,16 @@ export default defineConfig([
             minify: true,
           })
           const classMap: Record<string, string> = {}
-          for (const [local, exp] of Object.entries(cssExports ?? {})) classMap[local] = exp.name
-          return [
-            `const css = ${JSON.stringify(code.toString())};`,
-            `const tagId = ${JSON.stringify(`${PLUGIN_ID}/${basename(fileId)}`)};`,
-            'if (typeof document !== \'undefined\' && document.querySelector(\'style[data-plugin-css=\' + JSON.stringify(tagId) + \']\') === null) {',
-            '  const tag = document.createElement(\'style\');',
-            `  tag.dataset.plugin = ${JSON.stringify(PLUGIN_ID)};`,
-            '  tag.dataset.pluginCss = tagId;',
-            '  tag.textContent = css;',
-            '  document.head.appendChild(tag);',
-            '}',
-            `export default ${JSON.stringify(classMap)};`,
-          ].join('\n')
+          // lightningcss returns CSS Module exports in a non-deterministic key
+          // order; sort so repeated builds produce byte-identical client.js.
+          for (const [local, exp] of Object.entries(cssExports ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+            classMap[local] = exp.name
+          }
+          // 0.2.2-rc.2+ client module metadata: the factory only exposes the
+          // class map; the renderer installs the stylesheet from meta().
+          const styleKey = relative(PACKAGE_ROOT, fileId).split(sep).join('/')
+          clientStyles.set(styleKey, code.toString())
+          return `export default ${JSON.stringify(classMap)};`
         },
       },
       {
@@ -128,7 +139,13 @@ export default defineConfig([
     outputOptions: {
       entryFileNames: 'client.js',
       banner: `window.__ModuleLoader__.load({ id: ${JSON.stringify(PLUGIN_ID)}, factory: (require) => {`,
-      footer: 'return module.exports; } });',
+      footer: () => {
+        const stylesheets = [...clientStyles.entries()]
+          .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+          .map(([key, css]) => `${JSON.stringify(key)}: { text: () => ${JSON.stringify(css)} }`)
+          .join(', ')
+        return `return module.exports; }, meta: () => ({ stylesheets: { ${stylesheets} } }) });`
+      },
       intro: 'var module = { exports: {} }; var exports = module.exports;',
     },
   },

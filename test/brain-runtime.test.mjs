@@ -14,7 +14,11 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, readFileSync, existsSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { Context } from '@deepseek-ai/cordis'
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
+import { Session } from '@deepseek-ai/dsh-session-store'
+// 0.4.0：Session.fromData / readonlyView 由 dsh-session-data 对 dsh-session 做模块增强。
+import '@deepseek-ai/dsh-session-data'
 import { createUserMessage } from '@deepseek-ai/dsh-llm/message'
 import { installBrain } from '../src/brain.ts'
 
@@ -207,9 +211,14 @@ const brain = installBrain({
 })
 
 // ---------------------------------------------------------------------------
-// 构造真实 session（绕过 SessionStore：直接建 detached Session，避免依赖 Cordis）
+// 构造真实 session（0.4.0：Session.create 已移除；先用 dsh-session-data 的
+// PersistedSessionDataService 创建可写数据，再用 Session.fromData 建 detached Session。
+// 不挂载持久化后端时数据只留在内存，不会写盘。）
 // ---------------------------------------------------------------------------
-const session = Session.create(SessionId('session-brain-test1'))
+const runtimeCtx = new Context()
+await runtimeCtx.plugin(PersistedSessionDataService)
+const sessionData = await runtimeCtx.sessionData.create('session-brain-test1')
+const session = Session.fromData(sessionData, { mode: 'create' })
 const steerMessages = []
 const inbox = { nextTurn: [], nextStep: [] }
 const agent = {

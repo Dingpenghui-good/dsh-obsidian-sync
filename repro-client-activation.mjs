@@ -2,8 +2,8 @@
  * Reproduce the real web-boot activation of the obsidian-sync client entry.
  *
  * Uses the REAL SettingsFormModel class source extracted from the real
- * @deepseek-ai/dsh-client-ui-primitives bundle (the full bundle cannot load
- * in Node because of CSS-module imports), plus a faithful configForms
+ * @deepseek-ai/dsh-client-ui-primitives/client bundle (the full bundle cannot
+ * load in Node because of its browser module imports), plus a faithful configForms
  * stand-in mirroring the ui-settings describe mirror at boot time
  * (status 'loading', no Host view yet). This exercises the exact
  * constructor/bind/shell/field code path that threw during activation.
@@ -19,7 +19,7 @@ const root = process.env.DSH_OBSIDIAN_SYNC_ROOT
   : path.dirname(fileURLToPath(import.meta.url))
 const cjsRequire = createRequire(path.join(root, 'package.json'))
 
-// Minimal DOM stubs so CSS injection + primitives code can run headless.
+// Minimal DOM stubs in case the extracted primitives code probes the document.
 globalThis.window = globalThis
 globalThis.document = {
   querySelector: () => null,
@@ -35,15 +35,18 @@ function loadRealFormModel() {
     '@deepseek-ai',
     'dsh-client-ui-primitives',
     'lib',
-    'index.js'
+    'client.js'
   )
   const src = fs.readFileSync(file, 'utf8')
-  const start = src.indexOf('var SettingsFormModel = class')
+  // 0.4.0 的 client 产物是压缩后的 lazy-CJS factory：类名不带空格，且通过
+  // `_deepseek_ai_dsh_client_store.createSnapshotStore` 取快照 store。
+  const start = src.indexOf('var SettingsFormModel=class{')
   if (start < 0) throw new Error('SettingsFormModel not found in real bundle')
-  const endMarker = src.indexOf('#endregion', start)
-  const classSrc = src.slice(start, endMarker === -1 ? start + 6000 : endMarker)
+  const endMarker = src.indexOf('};var ', start)
+  if (endMarker < 0) throw new Error('SettingsFormModel end marker not found in real bundle')
+  const classSrc = src.slice(start, endMarker + 1)
   const factory = new Function(
-    'createSnapshotStore',
+    '_deepseek_ai_dsh_client_store',
     `
       ${classSrc}
       return SettingsFormModel;
@@ -54,11 +57,12 @@ function loadRealFormModel() {
     const listeners = new Set()
     return {
       get: () => value,
+      getSnapshot: () => value,
       set(next) { value = next; for (const l of listeners) l() },
       subscribe(l) { listeners.add(l); return () => listeners.delete(l) },
     }
   }
-  return factory(createSnapshotStore)
+  return factory({ createSnapshotStore })
 }
 
 let capturedModule = null
@@ -133,7 +137,7 @@ console.log('real SettingsFormModel extracted:', SettingsFormModel ? 'OK' : 'NUL
 const resolveForFactory = (spec) => {
   if (spec === 'react/jsx-runtime') return cjsRequire('react/jsx-runtime')
   if (spec === 'react') return cjsRequire('react')
-  if (spec === '@deepseek-ai/dsh-client-ui-primitives') {
+  if (spec === '@deepseek-ai/dsh-client-ui-primitives/client') {
     return { SettingsFormModel, SettingsForm: () => null, Switch: () => null }
   }
   return {}

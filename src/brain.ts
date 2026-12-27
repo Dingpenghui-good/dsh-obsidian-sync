@@ -22,6 +22,9 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { createUserMessage } from '@deepseek-ai/dsh-llm/message'
 import type { Message, StreamChunk, UserMessage } from '@deepseek-ai/dsh-llm'
+// 0.4.0：MessageSourceMap 等 LLM 映射表声明合并到 `@deepseek-ai/dsh-llm/types`，
+// 不再合并到包根（根入口会把 Host 专用的 ctx.llm 声明带进浏览器代码）。
+import type {} from '@deepseek-ai/dsh-llm/types'
 // 仅类型导入：把 `agent/inbox/inserted` / `agent/turn-stopping` 的事件声明与本文件关联。
 import type {} from '@deepseek-ai/dsh-agent'
 import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
@@ -50,7 +53,7 @@ import {
 } from './brain-core.ts'
 import { PLUGIN_PACKAGE_NAME } from './shared.ts'
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     /**
      * 本插件每轮自动注入的知识库记忆（v4.0.0）。它是 user 角色消息，参与

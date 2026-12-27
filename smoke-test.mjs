@@ -21,6 +21,7 @@ assert.ok(Config, 'Config schema present')
 const effects = []
 const registeredTools = []
 const cleanups = []
+const listeners = []
 function makeCtx() {
   const ctx = {
     get: (name) => {
@@ -47,7 +48,10 @@ function makeCtx() {
       register(def) { registeredTools.push(def); return () => {} },
     },
     effect(fn, label) { effects.push(label); const d = fn(); cleanups.push(d) },
-    on() {},
+    on(event, handler, options) {
+      listeners.push({ event, handler, options })
+      return () => {}
+    },
     emit() {},
   }
   return ctx
@@ -60,6 +64,20 @@ assert.ok(registeredTools.some(t => t.name === 'obsidian_search'), 'obsidian_sea
 assert.ok(registeredTools.some(t => t.name === 'obsidian_read_note'), 'obsidian_read_note registered')
 assert.ok(registeredTools.some(t => t.name === 'obsidian_sync_session'), 'obsidian_sync_session registered')
 assert.ok(effects.some(e => /index refresh/.test(e)), 'index refresh effect registered')
+
+// 0.4.0 Cordis listener options: ctx.on() takes an EventOptions object, not a
+// boolean. The auto-archive listener must still opt into global delivery for
+// session/disposed, and the brain + auto-archive turn-stopping listeners must
+// be attached.
+const disposed = listeners.filter(l => l.event === 'session/disposed')
+assert.equal(disposed.length, 1, 'one session/disposed listener registered')
+assert.deepEqual(disposed[0].options, { global: true }, 'session/disposed listener keeps { global: true }')
+for (const l of listeners) {
+  assert.equal(typeof l.options === 'boolean', false, 'ctx.on() must not receive a boolean options shorthand')
+}
+assert.ok(listeners.some(l => l.event === 'agent/inbox/inserted'), 'brain agent/inbox/inserted listener registered')
+assert.ok(listeners.filter(l => l.event === 'agent/turn-stopping').length >= 2, 'brain + auto-archive turn-stopping listeners registered')
+console.log('  listeners:', listeners.map(l => l.event).join(', '))
 
 // 调用 obsidian_search 工具 execute（无索引，应返回空匹配而非抛错）
 const search = registeredTools.find(t => t.name === 'obsidian_search')

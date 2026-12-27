@@ -20,6 +20,10 @@
 #   brainMemoryMaxCalls  - per-process distillation call budget
 #   brainAutoCommit      - git commit + push after distilled writes
 #   brainLogCapBytes     - per-section size cap of the live transcript log
+#   autoArchive          - archive a session when it goes idle or is disposed (v4.1.0+)
+#   autoArchiveIdleMs    - idle delay before auto archiving (>= 60000)
+#   autoArchiveMinUserMessages - minimum real user messages before auto archiving
+#   autoArchiveProvider / autoArchiveModel - summary route (empty = follow current route)
 #
 # A bundle patch replaces the WHOLE config of its target row, so every key
 # the row owns must be restated here. Keep this file ASCII-only: pnpm copies it
@@ -44,3 +48,8 @@
         brainPinnedBudget: 2
         brainAutoCommit: false
         brainLogCapBytes: 200000
+        autoArchive: true
+        autoArchiveIdleMs: 900000
+        autoArchiveMinUserMessages: 1
+        autoArchiveProvider: ''
+        autoArchiveModel: ''

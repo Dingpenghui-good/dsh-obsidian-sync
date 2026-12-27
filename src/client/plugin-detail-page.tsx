@@ -3,8 +3,8 @@
  * 展示使用前提条件（vault 路径 / 搜索开关 / 索引间隔）并带保存控件。
  */
 import type * as React from 'react'
-import type { PropsLocale, PropsRuntime, InjectFace, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
-import { SettingsForm, Switch } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { PropsLocale, PropsRuntime, InjectFace, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { SettingsForm, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ObsidianSyncPageFace } from './plugin-detail-controller.ts'
 import css from './PluginDetailPage.module.css'
 
