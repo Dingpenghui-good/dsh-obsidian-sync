@@ -94,7 +94,8 @@ function makeFs() {
       const fs = await import('node:fs')
       return fs.readFileSync(target.displayPath, 'utf8')
     },
-    async writeText(target, text) {
+    async writeText(target, text, options) {
+      assert.equal(options?.createMode, 0o644, 'DSH 0.4.1+ writeText requires FsWriteOptions.createMode')
       const fs = await import('node:fs')
       fs.mkdirSync(join(target.displayPath, '..'), { recursive: true })
       fs.writeFileSync(target.displayPath, text, 'utf8')

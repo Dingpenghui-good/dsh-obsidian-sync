@@ -2,11 +2,12 @@
 
 > DSH Cordis 插件：活大脑 —— 每轮对话前检索并注入知识库记忆 + 每轮结束实时沉淀 + 按需搜索 + 幂等归档 DSH 会话
 
-当前版本：**5.0.0**（需要 DSH `^0.4.0-rc.1`，已在 0.4.0-rc.1 上实测）
+当前版本：**5.0.1**（需要 DSH `^0.4.0-rc.1`，已在 0.4.1-alpha.1 上实测）
 
-> **兼容性说明（v5.0.0）**：本版本只支持 DSH `^0.4.0-rc.1`（0.4.x 线，上界 `<0.5.0-0`）。
+> **兼容性说明（v5.0.1）**：本版本支持 DSH `^0.4.0-rc.1`（0.4.x 线，上界 `<0.5.0-0`）。
 > DSH 0.2.x / 0.3.x 请继续使用 4.1.0。客户端已适配 DSH 0.4 的 lazy-CJS 模块格式
-> （`{ id, factory, meta }` + `meta.stylesheets`）与 React 19。
+> （`{ id, factory, meta }` + `meta.stylesheets`）与 React 19。v5.0.1 修复了 DSH
+> 0.4.1-alpha.1 要求的 `fs.writeText` 写入选项（`createMode`），并保持对 0.4.0 的兼容。
 
 ## 设计理念
 
@@ -32,7 +33,7 @@
 - 注入用 `steer`（跟随已排队的输入，**不会额外唤醒**模型）；同一轮只注入一次，用户连发会合并
 - 全程有上限与超时（`brainRetrievalMaxChars` / `brainRetrievalTimeoutMs`），任何失败都降级为「不注入」，不阻塞对话
 - 实时沉淀幂等（同轮只写一次）、去噪（寒暄/纯确认跳过）、按小节大小滚动（`brainLogCapBytes`）
-- 详见 [RELEASE_NOTES_v5.0.0.md](RELEASE_NOTES_v5.0.0.md)、[RELEASE_NOTES_v4.0.1.md](RELEASE_NOTES_v4.0.1.md) 与 [RELEASE_NOTES_v4.0.0.md](RELEASE_NOTES_v4.0.0.md)
+- 详见 [RELEASE_NOTES_v5.0.1.md](RELEASE_NOTES_v5.0.1.md)、[RELEASE_NOTES_v5.0.0.md](RELEASE_NOTES_v5.0.0.md)、[RELEASE_NOTES_v4.0.1.md](RELEASE_NOTES_v4.0.1.md) 与 [RELEASE_NOTES_v4.0.0.md](RELEASE_NOTES_v4.0.0.md)
 
 ## 提供的 Tool
 
@@ -182,10 +183,10 @@ pnpm typecheck    # tsc --noEmit
 ```
 
 `lib/` 的出处与「如何验证 lib 与 src 一致」见 [docs/BUILD-PROVENANCE.md](docs/BUILD-PROVENANCE.md)。
-DSH 0.4 的 SDK（`@deepseek-ai/dsh-*@0.4.0-rc.1`、`cordis@4.3.0`、`schemastery@3.21.0`）
+DSH 0.4 的 SDK（`@deepseek-ai/dsh-*@0.4.1-alpha.1`、`cordis@4.3.1-alpha.1`、`schemastery@3.21.1-alpha.1`）
 已在本仓库的 `devDependencies` 中固定，由 `pnpm install` 安装；lockfile 随仓库提交。
 
-> 依赖请用 **pnpm** 安装：`npm view` 的缩写 packument 可能对 0.4.0-rc.1 返回 404/ETARGET，
+> 依赖请用 **pnpm** 安装：`npm view` 的缩写 packument 可能对预发布 SDK 返回 404/ETARGET，
 > 但完整 registry 元数据与 tarball 存在，pnpm 可以正常解析和下载；不要据此断定 SDK 未发布。
 > DSH 0.4 要求 Node.js >= 24.22.3；PATH 中的 Node 较旧时，测试可改用 DSH 自带的
 > Electron-as-node（`ELECTRON_RUN_AS_NODE=1` + `$env:DSH_NODE_EXECUTABLE`）。
@@ -200,10 +201,12 @@ pnpm test:client         # 客户端 lazy-CJS 格式与元数据冒烟
 ```
 
 `brain-runtime.test.mjs` 用真实的 `@deepseek-ai/dsh-session` 与 `@deepseek-ai/dsh-llm`
-（0.4.0：`Session.fromData` + `PersistedSessionDataService`）构造会话，驱动真实的
+（0.4.x：`Session.fromData` + `PersistedSessionDataService`）构造会话，驱动真实的
 `src/brain.ts`，只把 LLM 换成固定输出的假实现 —— 不需要拉起 DSH 就能验证全链路。
 `test/auto-archive.test.mjs` 用构建后的 `lib/index.js` 在临时 vault 上验证
-`session/disposed` 自动归档、索引页按日期挂载/去重、工具归档幂等与检索闭环。
+`session/disposed` 自动归档、索引页按日期挂载/去重、工具归档幂等与检索闭环；
+两个测试的 FileSystem 替身均按 0.4.1-alpha.1 的契约校验 `writeText` 第三参的
+`createMode: 0o644`。
 
 ### 目录约定
 

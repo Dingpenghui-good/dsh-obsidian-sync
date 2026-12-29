@@ -48,6 +48,7 @@ import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import type { BrainHit, BrainNote } from './brain-core.ts'
 import { applyIndexEntry, normalizeShortId } from './index-core.ts'
 import { installBrain, readBrainStats, type BrainOptions } from './brain.ts'
+import { VAULT_WRITE_OPTIONS } from './shared.ts'
 
 /** 把工具返回值断言为 JsonValue（0.2.0-rc.1 的 execute 要求返回 InferValue，
  *  即 output.schema 推断出的 JsonValue；对象 union 的 undefined 分支在此收敛）。 */
@@ -595,7 +596,7 @@ export function apply(ctx: Context): void {
           if (content.indexOf(dateStr) !== -1 && content.indexOf(dateStr) > markerPos) continue
           const todayLines = todayFiles.map(f => '- [[04-Archive/' + f.file.replace(/^04-Archive\//, '') + ']] — ' + f.snippet.slice(0, 80).replace(/\n/g, ' ')).join('\n')
           content = content.slice(0, content.length) + '\n' + dateStr + ' 归档：\n' + todayLines + '\n'
-          await fs.writeText(target, content, undefined, undefined, widePolicy)
+          await fs.writeText(target, content, VAULT_WRITE_OPTIONS, undefined, widePolicy)
         } catch (_e) { /* 文件不存在或写入失败，跳过 */ }
       }
 
@@ -677,7 +678,7 @@ export function apply(ctx: Context): void {
         const prev = String(await fs.readText(target))
         if (prev.includes(weekKey)) skipped = true
       } catch (_e) { /* 尚不存在 */ }
-      if (!skipped) await fs.writeText(target, note, undefined, undefined, widePolicy)
+      if (!skipped) await fs.writeText(target, note, VAULT_WRITE_OPTIONS, undefined, widePolicy)
 
       dirty = true
       try {
@@ -710,7 +711,7 @@ export function apply(ctx: Context): void {
       const idxContent = String(await fs.readText(idxTarget))
       const updated = applyIndexEntry(idxContent, { entryRelPath, title, sessionId, dateStr })
       if (updated === idxContent) return false
-      await fs.writeText(idxTarget, updated, undefined, undefined, widePolicy)
+      await fs.writeText(idxTarget, updated, VAULT_WRITE_OPTIONS, undefined, widePolicy)
       return true
     } catch (_e) {
       return false
@@ -832,7 +833,7 @@ export function apply(ctx: Context): void {
     if (skipped) return { ok: true, skipped: true, file: entryRelPath, reason: 'summary unchanged', index: 'unchanged' }
 
     try {
-      await fs.writeText(target, content, undefined, undefined, widePolicy)
+      await fs.writeText(target, content, VAULT_WRITE_OPTIONS, undefined, widePolicy)
     } catch (writeErr) {
       return { ok: false, error: 'writeText failed: ' + String(writeErr instanceof Error ? writeErr.message : writeErr), code: 'WRITE_FAILED' }
     }

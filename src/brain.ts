@@ -51,7 +51,7 @@ import {
   type BrainNote,
   type DistilledMemory,
 } from './brain-core.ts'
-import { PLUGIN_PACKAGE_NAME } from './shared.ts'
+import { PLUGIN_PACKAGE_NAME, VAULT_WRITE_OPTIONS } from './shared.ts'
 
 declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
@@ -584,7 +584,7 @@ export function installBrain(host: BrainHost): {
   const writeVaultFile = async (relPath: string, content: string): Promise<boolean> => {
     try {
       const target: FsTarget = await fs.resolve(host.vaultPath() + '/' + relPath)
-      await fs.writeText(target, content, undefined, undefined, host.writePolicy())
+      await fs.writeText(target, content, VAULT_WRITE_OPTIONS, undefined, host.writePolicy())
       return true
     } catch (error) {
       if (host.options().verbose) ctx.logger.warn('[obsidian-sync] write ' + relPath + ' failed: ' + describeError(error))

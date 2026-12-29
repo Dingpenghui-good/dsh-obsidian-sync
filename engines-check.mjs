@@ -1,13 +1,14 @@
 /**
  * DSH 兼容性声明回归检查。
  *
- * 目的：确保本包声明了 `engines.dsh`，且该区间与 DSH 0.4.0-rc.1 的安装门禁语义一致。
+ * 目的：确保本包声明了 `engines.dsh`，且该区间与 DSH 0.4.1-alpha.1 的安装门禁语义一致。
  *
  * 背景：DSH（`@deepseek-ai/dsh-app-boot` 的 `unmetRequirements`）在插件清单里
  * 没有 `engines.dsh` 时会退回检查 `@deepseek-ai/dsh-*` 的 `peerDependencies`，
  * 判定式为 `semver.satisfies(runtime, range, { includePrerelease: true })`。
  * 声明 `engines.dsh` 后，兼容范围由它**单独**决定。本次升级以实际验证的
- * 运行版本 0.4.0-rc.1 为下界，写成 `^0.4.0-rc.1`（>=0.4.0-rc.1 <0.5.0-0）。
+ * 运行版本保持 0.4.0-rc.1 为下界，写成 `^0.4.0-rc.1`（>=0.4.0-rc.1 <0.5.0-0），
+ * 因此同时兼容 0.4.0 与当前验证的 0.4.1-alpha.1。
  *
  * 无外部依赖：内置一个够用的 semver 区间比较器，避免检查脚本本身需要装包。
  */
@@ -77,7 +78,7 @@ assert.equal(range, '^0.4.0-rc.1', 'engines.dsh must be ^0.4.0-rc.1 (running ver
 for (const runtime of ['0.4.0-rc.1', '0.4.0-rc.2', '0.4.0', '0.4.1', '0.4.9', '0.4.1-alpha.1']) {
   assert.ok(
     satisfiesCaret(runtime, range),
-    `engines.dsh must admit dsh ${runtime}, which the 0.4.0-rc.1 contract covers`,
+    `engines.dsh must admit dsh ${runtime}, which the 0.4.0/0.4.1 contract covers`,
   )
 }
 
@@ -89,15 +90,15 @@ for (const runtime of ['0.2.2-rc.3', '0.3.0-rc.4', '0.3.0', '0.4.0-alpha.3', '0.
   )
 }
 
-// 5) 开发依赖与本次实际验证的 0.4.0-rc.1 / cordis 4.3.0 / schemastery 3.21.0 对齐
+// 5) 开发依赖与本次实际验证的 0.4.1-alpha.1 / cordis 4.3.1-alpha.1 / schemastery 3.21.1-alpha.1 对齐
 const dev = manifest.devDependencies ?? {}
 for (const [name, spec] of Object.entries(dev)) {
   if (name.startsWith('@deepseek-ai/dsh-')) {
-    assert.equal(spec, '0.4.0-rc.1', `devDependencies ${name} must pin the verified 0.4.0-rc.1 SDK`)
+    assert.equal(spec, '0.4.1-alpha.1', `devDependencies ${name} must pin the verified 0.4.1-alpha.1 SDK`)
   }
 }
-assert.equal(dev['@deepseek-ai/cordis'], '^4.3.0', 'devDependencies cordis must match 4.3.0')
-assert.equal(dev['@deepseek-ai/schemastery'], '^3.21.0', 'devDependencies schemastery must match 3.21.0')
+assert.equal(dev['@deepseek-ai/cordis'], '^4.3.1-alpha.1', 'devDependencies cordis must match 4.3.1-alpha.1')
+assert.equal(dev['@deepseek-ai/schemastery'], '^3.21.1-alpha.1', 'devDependencies schemastery must match 3.21.1-alpha.1')
 assert.equal(dev['react'], '^19.3.1', 'devDependencies react must match the React 19 client runtime')
 assert.equal(dev['@types/react'], '~19.3.4', 'devDependencies @types/react must match React 19')
 assert.equal(manifest.peerDependencies?.react, '^19.3.1', 'peerDependencies react must match the React 19 client runtime')

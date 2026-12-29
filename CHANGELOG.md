@@ -2,6 +2,20 @@
 
 本文件记录本插件的重要变更。历史版本的详细说明见对应 `RELEASE_NOTES_v*.md`。
 
+## [5.0.1] - 2026-12-29
+
+### 修复 Fixed
+
+- **DSH 0.4.1-alpha.1 写文件失败**：`fs.writeText` 的第三个参数改为必填的 `FsWriteOptions`，本插件所有 vault 写入（归档笔记、索引页、实时沉淀、每日/每周复盘）改用 `{ createMode: 0o644 }`，不再传 `undefined` 导致 `FS_INVALID_ARGUMENT`。
+- 写入选项集中在 `src/shared.ts` 的 `VAULT_WRITE_OPTIONS`；旧 DSH 0.4.0 会把不含已识别 `kind` 的第三参按无条件写入处理，因此仍兼容 0.4.0。
+- 测试/脚本的 FileSystem 替身改为校验 `createMode: 0o644`，`engines-check` 同步到 0.4.1-alpha.1 开发依赖。
+
+### 变更 Changed
+
+- 开发依赖更新为 `@deepseek-ai/dsh-*@0.4.1-alpha.1`、`cordis@^4.3.1-alpha.1`、`schemastery@^3.21.1-alpha.1`；`engines.dsh` 仍为 `^0.4.0-rc.1`，保持 0.4.0/0.4.1 双兼容。
+- 重新生成 `lib/index.js` 与 source map；客户端产物未变。
+- 验证：typecheck、build、`pnpm test`（含运行级/自动归档写入）、contract、smoke、client、旧脚本回归全部通过（详见 [RELEASE_NOTES_v5.0.1.md](RELEASE_NOTES_v5.0.1.md)）。
+
 ## [5.0.0] - 2026-12-27
 
 ### Breaking

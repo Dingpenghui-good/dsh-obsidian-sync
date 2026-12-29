@@ -62,7 +62,8 @@ function makeFs() {
       }))
     },
     async readText(target) { return nodeFs.readFileSync(target.displayPath, 'utf8') },
-    async writeText(target, text) {
+    async writeText(target, text, options) {
+      assert.equal(options?.createMode, 0o644, 'DSH 0.4.1+ writeText requires FsWriteOptions.createMode')
       nodeFs.mkdirSync(dirname(target.displayPath), { recursive: true })
       nodeFs.writeFileSync(target.displayPath, text, 'utf8')
     },

@@ -35,7 +35,8 @@ function makeCtx() {
           .filter(k => k.startsWith(prefix) && !k.slice(prefix.length).includes('/'))
           .map(k => ({ type: 'file', name: k.slice(prefix.length) }))
       },
-      async writeText(p, text) {
+      async writeText(p, text, options) {
+        assert.equal(options?.createMode, 0o644, 'DSH 0.4.1+ writeText requires FsWriteOptions.createMode')
         const key = typeof p === 'string' ? p : p.targetKey
         files.set(key, String(text))
       },
